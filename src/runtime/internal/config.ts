@@ -32,8 +32,7 @@ export function useRuntimeConfig<
     return event.context.nitro.runtimeConfig;
   }
   // Prepare runtime config for event context
-  const runtimeConfig = klona(_inlineRuntimeConfig) as T;
-  applyEnv(runtimeConfig, envOptions);
+  const runtimeConfig = _cloneUnfreeze(_sharedRuntimeConfig) as T;
   event.context.nitro.runtimeConfig = runtimeConfig;
   return runtimeConfig;
 }
@@ -66,6 +65,29 @@ function _deepFreeze(object: Record<string, any>) {
     }
   }
   return Object.freeze(object);
+}
+
+function _cloneUnfreeze<T extends Record<string, any>>(obj: T): T {
+  const cloned = klona(obj);
+  // Recursively ensure all objects are unfrozen
+  function ensureUnfrozen(o: any): any {
+    if (o && typeof o === "object") {
+      if (Object.isFrozen(o)) {
+        // If somehow still frozen, create new object
+        const unfrozen: any = Array.isArray(o) ? [] : {};
+        for (const key in o) {
+          unfrozen[key] = ensureUnfrozen(o[key]);
+        }
+        return unfrozen;
+      }
+      // Recursively check nested properties
+      for (const key in o) {
+        o[key] = ensureUnfrozen(o[key]);
+      }
+    }
+    return o;
+  }
+  return ensureUnfrozen(cloned) as T;
 }
 
 // --- Deprecated default export ---
